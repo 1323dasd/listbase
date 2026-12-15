@@ -90,6 +90,58 @@ final class LibraryStore: ObservableObject {
         persist()
     }
 
+    // MARK: - 匯出 / 匯入
+
+    /// 匯出為 JSON Data（用於分享或備份）
+    func exportJSON() -> Data? {
+        let payload = Payload(categories: categories, items: items)
+        return try? JSONEncoder().encode(payload)
+    }
+
+    /// 從 JSON Data 匯入（會覆蓋現有資料）
+    func importJSON(_ data: Data) throws {
+        let payload = try JSONDecoder().decode(Payload.self, from: data)
+        // 刪除舊圖片
+        for item in items {
+            ImageStore.delete(item.imageFileName)
+        }
+        categories = payload.categories.sorted { $0.sortIndex < $1.sortIndex }
+        items = payload.items
+        persist()
+    }
+
+    /// 依據分數、標題、建立時間等排序
+    func sortedItems(sortBy: SortOption) -> [LibraryItem] {
+        switch sortBy {
+        case .updatedAt:
+            return items.sorted { $0.updatedAt > $1.updatedAt }
+        case .createdAt:
+            return items.sorted { $0.createdAt > $1.createdAt }
+        case .rating:
+            return items.sorted { ($0.rating, $0.updatedAt) > ($1.rating, $1.updatedAt) }
+        case .title:
+            return items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        }
+    }
+
+    enum SortOption: String, CaseIterable, Identifiable {
+        case updatedAt
+        case createdAt
+        case rating
+        case title
+
+        var id: String { rawValue }
+
+        var displayName: String {
+            switch self {
+            case .updatedAt: return "最近更新"
+            case .createdAt: return "建立時間"
+            case .rating: return "評分最高"
+            case .title: return "標題"
+            }
+        }
+    }
+
     // MARK: - 讀寫檔案
 
     private func load() {

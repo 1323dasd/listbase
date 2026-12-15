@@ -25,15 +25,25 @@ struct ItemListView: View {
 
     @State private var searchText = ""
     @State private var isCreatingItem = false
+    @State private var sortOption: LibraryStore.SortOption = .updatedAt
 
     private var baseItems: [LibraryItem] {
         switch scope {
         case .all:
-            return store.sortedItems
+            return store.sortedItems(sortBy: sortOption)
         case .favorites:
-            return store.favorites
+            return store.favorites.sorted { sortItems($0, $1) }
         case .category(let category):
-            return store.items(inCategory: category)
+            return store.items(inCategory: category).sorted { sortItems($0, $1) }
+        }
+    }
+
+    private func sortItems(_ a: LibraryItem, _ b: LibraryItem) -> Bool {
+        switch sortOption {
+        case .updatedAt: return a.updatedAt > b.updatedAt
+        case .createdAt: return a.createdAt > b.createdAt
+        case .rating: return (a.rating, a.updatedAt) > (b.rating, b.updatedAt)
+        case .title: return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
         }
     }
 
@@ -98,6 +108,25 @@ struct ItemListView: View {
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $searchText, prompt: "搜尋標題、標籤或備註")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    ForEach(LibraryStore.SortOption.allCases) { option in
+                        Button {
+                            sortOption = option
+                        } label: {
+                            HStack {
+                                Text(option.displayName)
+                                if sortOption == option {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down.circle")
+                }
+            }
+
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     isCreatingItem = true
